@@ -9,7 +9,7 @@ use super::protocol::{
     read_message, write_message, DeviceInfo, DeviceSelector, LoadedInfo, Request, Response,
 };
 use super::{CPU_ONLY_FLAG, LOG_LEVEL_ENV};
-use log::{debug, error, warn, LevelFilter, Log, Metadata, Record};
+use log::{debug, error, info, warn, LevelFilter, Log, Metadata, Record};
 use std::fs::File;
 use std::io::{self, BufReader, Write};
 use std::path::Path;
@@ -282,25 +282,31 @@ fn load(
     backend: Backend,
     selector: DeviceSelector,
 ) -> Result<(Session, LoadedInfo), String> {
-    let device = match selector {
+    let device = match &selector {
         DeviceSelector::Auto => None,
         DeviceSelector::Key(key) => {
             let found = transcribe_cpp::devices().into_iter().find(|d| {
                 let info = DeviceInfo::from_device(d);
-                info.is_gpu() && info.key == key
+                info.is_gpu() && info.key == *key
             });
             if found.is_none() {
-                warn!(
-                    "Stored transcribe GPU device '{}' is no longer available; using automatic device selection",
-                    key
-                );
+                if gpu_fallback_allowed() {
+                    warn!(
+                        "Stored transcribe GPU device '{}' is no longer available; using automatic device selection because HANDY_ALLOW_GPU_FALLBACK=1",
+                        key
+                    );
+                } else {
+                    return Err(format!(
+                        "Stored transcribe GPU device '{key}' is not available. Refusing to fall back to another device. Set HANDY_ALLOW_GPU_FALLBACK=1 to allow it."
+                    ));
+                }
             }
             found
         }
         DeviceSelector::Index(index) => {
             let device = transcribe_cpp::devices()
                 .into_iter()
-                .find(|d| d.index == Some(index))
+                .find(|d| d.index == Some(*index))
                 .ok_or_else(|| {
                     format!("No compute device with index {index} (see --list-devices)")
                 })?;
@@ -329,6 +335,20 @@ fn load(
         .map_err(|e| format!("Failed to create session: {e}"))?;
     let bound = model.device().ok().map(|d| DeviceInfo::from_device(&d));
     let backend_name = model.backend();
+    if let Some(device) = &bound {
+        info!(
+            "transcribe-cpp actual device name='{}' description='{}' type={:?} backend='{}'",
+            device.name, device.description, device.device_type, backend_name
+        );
+    } else {
+        info!(
+            "transcribe-cpp reported no bound device; backend='{}'",
+            backend_name
+        );
+    }
+    if let Some(reason) = unintended_slow_device(backend, &selector, bound.as_ref()) {
+        return Err(reason);
+    }
     let info = LoadedInfo {
         arch: model.arch(),
         variant: model.variant(),
@@ -349,6 +369,63 @@ fn load(
         supports_vocabulary: model.supports(Feature::Vocabulary),
     };
     Ok((session, info))
+}
+
+fn gpu_fallback_allowed() -> bool {
+    std::env::var("HANDY_ALLOW_GPU_FALLBACK").ok().as_deref() == Some("1")
+}
+
+/// `Auto` and an explicitly chosen discrete GPU must not quietly run on the
+/// iGPU or CPU when a discrete GPU is present. `HANDY_ALLOW_GPU_FALLBACK=1`
+/// keeps the previous permissive behavior.
+fn unintended_slow_device(
+    backend: Backend,
+    selector: &DeviceSelector,
+    bound: Option<&DeviceInfo>,
+) -> Option<String> {
+    if gpu_fallback_allowed() || backend == Backend::Cpu {
+        return None;
+    }
+    let devices = transcribe_cpp::devices();
+    let discrete: Vec<String> = devices
+        .iter()
+        .filter(|device| device.device_type == DeviceType::Gpu)
+        .map(|device| {
+            if device.description.is_empty() {
+                device.name.clone()
+            } else {
+                device.description.clone()
+            }
+        })
+        .collect();
+    if discrete.is_empty() {
+        return None;
+    }
+    let wanted_discrete = match selector {
+        DeviceSelector::Auto => true,
+        DeviceSelector::Index(index) => devices
+            .iter()
+            .any(|device| device.index == Some(*index) && device.device_type == DeviceType::Gpu),
+        DeviceSelector::Key(key) => devices.iter().any(|device| {
+            DeviceInfo::from_device(device).key == *key && device.device_type == DeviceType::Gpu
+        }),
+    };
+    if !wanted_discrete {
+        return None;
+    }
+    match bound {
+        Some(device) if device.device_type == DeviceType::Gpu => None,
+        Some(device) => Some(format!(
+            "Refusing to transcribe on {:?} '{}' while a discrete GPU is available ({}). Set HANDY_ALLOW_GPU_FALLBACK=1 to override.",
+            device.device_type,
+            device.label(),
+            discrete.join(", ")
+        )),
+        None => Some(format!(
+            "Refusing to transcribe because the model did not bind a discrete GPU (available: {}). Set HANDY_ALLOW_GPU_FALLBACK=1 to override.",
+            discrete.join(", ")
+        )),
+    }
 }
 
 /// Debug-build fault injection for exercising crash/hang recovery:

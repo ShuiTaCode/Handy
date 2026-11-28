@@ -733,7 +733,9 @@ impl Owner {
         if spec.pinned() || spec.cpu_only() || !self.shared.gpu_unavailable() {
             return spec.clone();
         }
-        info!("Loading the transcription model on CPU: the GPU failed earlier");
+        error!(
+            "Transcription is falling back to CPU because the GPU failed earlier. Inference will be much slower until the GPU is available again."
+        );
         spec.cpu()
     }
 
