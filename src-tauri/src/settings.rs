@@ -469,6 +469,15 @@ pub struct AppSettings {
     pub custom_words: Vec<String>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
+    /// Load the selected model during startup so the first dictation does not
+    /// wait on GPU initialization. Turn this off to keep launch lighter.
+    #[serde(default = "default_preload_model_on_launch")]
+    pub preload_model_on_launch: bool,
+    /// After a startup preload, run one short inference so Vulkan shader
+    /// compilation is not paid on the first real dictation. This uses the GPU
+    /// for a few seconds at launch.
+    #[serde(default = "default_inference_warmup")]
+    pub inference_warmup: bool,
     #[serde(default = "default_word_correction_threshold")]
     pub word_correction_threshold: f64,
     #[serde(default = "default_history_limit")]
@@ -576,6 +585,14 @@ pub struct AppSettings {
 
 fn default_model() -> String {
     "".to_string()
+}
+
+fn default_preload_model_on_launch() -> bool {
+    true
+}
+
+fn default_inference_warmup() -> bool {
+    true
 }
 
 const CURRENT_SETTINGS_SCHEMA_VERSION: u32 = 3;
@@ -1036,6 +1053,8 @@ pub fn get_default_settings() -> AppSettings {
         log_level: default_log_level(),
         custom_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
+        preload_model_on_launch: default_preload_model_on_launch(),
+        inference_warmup: default_inference_warmup(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),
         recording_retention_period: default_recording_retention_period(),

@@ -728,6 +728,52 @@ impl TranscriptionManager {
         true
     }
 
+    /// Load the selected model at startup, then optionally run one short
+    /// inference so the first dictation does not pay for Vulkan initialization.
+    pub fn preload_on_launch(&self) {
+        let settings = get_settings(&self.app_handle);
+        if !settings.preload_model_on_launch || settings.selected_model.is_empty() {
+            info!("Startup model preload skipped (disabled or no model selected)");
+            return;
+        }
+        info!(
+            "Preloading transcription model '{}' at startup (warmup={})",
+            settings.selected_model, settings.inference_warmup
+        );
+        let warmup = settings.inference_warmup;
+        self.initiate_model_load(false);
+        if warmup {
+            self.spawn_inference_warmup();
+        }
+    }
+
+    fn spawn_inference_warmup(&self) {
+        let manager = self.clone();
+        thread::spawn(move || {
+            {
+                let mut is_loading = manager.is_loading.lock().unwrap();
+                while *is_loading {
+                    is_loading = manager.loading_condvar.wait(is_loading).unwrap();
+                }
+            }
+            if !manager.is_model_loaded() {
+                info!("Skipping inference warmup because no model is loaded");
+                return;
+            }
+            // One second of silence still runs the Whisper encoder, which is
+            // what compiles the Vulkan pipelines used by a real dictation.
+            let samples = vec![0.0f32; 16_000];
+            let started = std::time::Instant::now();
+            match manager.transcribe(samples) {
+                Ok(_) => info!(
+                    "Inference warmup finished in {}ms",
+                    started.elapsed().as_millis()
+                ),
+                Err(error) => warn!("Inference warmup failed: {error}"),
+            }
+        });
+    }
+
     /// Ends when a model next loads.
     pub fn model_load_notice(
         &self,
