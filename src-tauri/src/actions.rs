@@ -513,6 +513,30 @@ pub(crate) async fn process_transcription_output(
     }
 }
 
+async fn saved_recording_file(
+    wav_handle: tauri::async_runtime::JoinHandle<anyhow::Result<()>>,
+    wav_path: &std::path::Path,
+    sample_count: usize,
+) -> bool {
+    match wav_handle.await {
+        Ok(Ok(())) => match crate::audio_toolkit::verify_wav_file(wav_path, sample_count) {
+            Ok(()) => true,
+            Err(e) => {
+                error!("WAV verification failed: {}", e);
+                false
+            }
+        },
+        Ok(Err(e)) => {
+            error!("Failed to save WAV file: {}", e);
+            false
+        }
+        Err(e) => {
+            error!("WAV save task panicked: {}", e);
+            false
+        }
+    }
+}
+
 impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
         let start_time = Instant::now();
@@ -789,30 +813,6 @@ impl ShortcutAction for TranscribeAction {
                     let transcription_time = Instant::now();
                     let transcription_result = tm.transcribe_recording(samples);
 
-                    // Await WAV save and verify
-                    let wav_saved = match wav_handle.await {
-                        Ok(Ok(())) => {
-                            match crate::audio_toolkit::verify_wav_file(
-                                &wav_path_for_verify,
-                                sample_count,
-                            ) {
-                                Ok(()) => true,
-                                Err(e) => {
-                                    error!("WAV verification failed: {}", e);
-                                    false
-                                }
-                            }
-                        }
-                        Ok(Err(e)) => {
-                            error!("Failed to save WAV file: {}", e);
-                            false
-                        }
-                        Err(e) => {
-                            error!("WAV save task panicked: {}", e);
-                            false
-                        }
-                    };
-
                     if rm.was_cancelled_since(cancel_generation) {
                         debug!("Transcription operation cancelled before output handling");
                         utils::hide_recording_overlay(&ah);
@@ -857,22 +857,9 @@ impl ShortcutAction for TranscribeAction {
                                 return;
                             }
 
-                            // Save to history if WAV was saved
-                            if wav_saved {
-                                if let Err(err) = hm.save_entry(
-                                    file_name,
-                                    transcription,
-                                    post_process,
-                                    processed.post_processed_text.clone(),
-                                    processed.post_process_prompt.clone(),
-                                    language,
-                                ) {
-                                    error!("Failed to save history entry: {}", err);
-                                }
-                            }
-
-                            // The user's hook only changes what gets pasted;
-                            // history above keeps the text as produced.
+                            // The user's hook only changes what gets pasted.
+                            // History is written after paste is queued so disk
+                            // work does not delay text insertion.
                             let Some(final_text) = complete_unless_cancelled(
                                 crate::transcription_hook::apply(&ah, processed.final_text),
                                 || rm.was_cancelled_since(cancel_generation),
@@ -988,6 +975,24 @@ impl ShortcutAction for TranscribeAction {
                                         );
                                     });
                             }
+                            let wav_saved = saved_recording_file(
+                                wav_handle,
+                                &wav_path_for_verify,
+                                sample_count,
+                            )
+                            .await;
+                            if wav_saved {
+                                if let Err(err) = hm.save_entry(
+                                    file_name,
+                                    transcription,
+                                    post_process,
+                                    processed.post_processed_text.clone(),
+                                    processed.post_process_prompt.clone(),
+                                    language,
+                                ) {
+                                    error!("Failed to save history entry: {}", err);
+                                }
+                            }
                         }
                         Err(err) => {
                             if rm.was_cancelled_since(cancel_generation) {
@@ -1008,7 +1013,15 @@ impl ShortcutAction for TranscribeAction {
                                 )
                                 .with_detail(err.to_string()),
                             );
-                            // Save entry with empty text so user can retry
+                            // Save entry with empty text so user can retry. The file
+                            // write is still outstanding because paste (on the
+                            // success path) must not wait for it.
+                            let wav_saved = saved_recording_file(
+                                wav_handle,
+                                &wav_path_for_verify,
+                                sample_count,
+                            )
+                            .await;
                             if wav_saved {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
