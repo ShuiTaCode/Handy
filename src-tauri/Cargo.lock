@@ -2460,7 +2460,7 @@ dependencies = [
 
 [[package]]
 name = "handy"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "anyhow",
  "arboard",
@@ -7342,24 +7342,31 @@ dependencies = [
 
 [[package]]
 name = "transcribe-cpp"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cf6687b4c73890aea4515632afb1586d48998f22f38e02e3cfbcd7d1543cd4a"
+version = "0.5.1"
+source = "git+https://github.com/ShuiTaCode/transcribe.cpp?rev=4890a2bb2e5b233f028858a5ce6a434f6fbeeb2f#4890a2bb2e5b233f028858a5ce6a434f6fbeeb2f"
 dependencies = [
  "log",
  "serde",
  "thiserror 2.0.18",
  "transcribe-cpp-sys",
+ "transcribe-cpp-types",
 ]
 
 [[package]]
 name = "transcribe-cpp-sys"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32f94fb1e9a3033101bbd500d02993cfc95e315f24417038fd42f1fd80e1059a"
+version = "0.5.1"
+source = "git+https://github.com/ShuiTaCode/transcribe.cpp?rev=4890a2bb2e5b233f028858a5ce6a434f6fbeeb2f#4890a2bb2e5b233f028858a5ce6a434f6fbeeb2f"
 dependencies = [
  "cmake",
  "serde_json",
+]
+
+[[package]]
+name = "transcribe-cpp-types"
+version = "0.5.1"
+source = "git+https://github.com/ShuiTaCode/transcribe.cpp?rev=4890a2bb2e5b233f028858a5ce6a434f6fbeeb2f#4890a2bb2e5b233f028858a5ce6a434f6fbeeb2f"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
