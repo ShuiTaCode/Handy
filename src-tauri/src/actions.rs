@@ -643,7 +643,7 @@ impl ShortcutAction for TranscribeAction {
         let mut recording_error: Option<anyhow::Error> = None;
         let recording_start_time = Instant::now();
         if settings.agent_enabled {
-            crate::agent::watch_space_while_recording(Arc::clone(&rm));
+            crate::agent::arm_space_watch(Arc::clone(&rm));
         }
         match rm.try_start_recording(&binding_id, vad_policy) {
             Ok(readiness) => {

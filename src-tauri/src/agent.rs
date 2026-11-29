@@ -14,38 +14,158 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
 const VK_SPACE: i32 = 0x20;
 const MODEL_ROUNDS: usize = 8;
 
 static SPACE_LATCHED: AtomicBool = AtomicBool::new(false);
+static ARMED_THREAD: AtomicU32 = AtomicU32::new(0);
+
+fn latch_space(reason: &str) {
+    if !SPACE_LATCHED.swap(true, Ordering::SeqCst) {
+        info!("Agent chord latched ({reason})");
+    }
+}
+
+fn prime_space_state() {
+    ARMED_THREAD.store(current_thread_id(), Ordering::SeqCst);
+    let _ = space_state();
+}
+
+fn on_armed_thread() -> bool {
+    let armed = ARMED_THREAD.load(Ordering::SeqCst);
+    armed != 0 && armed == current_thread_id()
+}
+
+fn space_down() -> bool {
+    space_state() & 0x8000 != 0
+}
+
+fn space_state() -> u16 {
+    #[cfg(windows)]
+    {
+        unsafe { GetAsyncKeyState(VK_SPACE) as u16 }
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
+
+fn current_thread_id() -> u32 {
+    #[cfg(windows)]
+    {
+        unsafe { GetCurrentThreadId() }
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
 
 fn sessions_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     LOCK.get_or_init(|| Mutex::new(()))
 }
 
-/// Watch the Space key until this recording ends. One press latches agent mode.
-pub fn watch_space_while_recording(recording: Arc<AudioRecordingManager>) {
+/// Remember Space for this recording. The poll starts only once the
+/// microphone is actually recording; the shortcut thread also keeps the
+/// "pressed since last check" bit, because a low-level hook can swallow the
+/// key before the normal key state shows it.
+pub fn arm_space_watch(recording: Arc<AudioRecordingManager>) {
     SPACE_LATCHED.store(false, Ordering::SeqCst);
-    std::thread::spawn(move || {
-        while recording.is_recording() {
-            if space_down() {
-                SPACE_LATCHED.store(true, Ordering::SeqCst);
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    });
+    prime_space_state();
+    std::thread::spawn(move || watch_space(recording));
 }
 
-/// Sample Space at the moment the shortcut is released, before the mic stops.
+fn watch_space(recording: Arc<AudioRecordingManager>) {
+    let hook = install_space_hook();
+    let started = Instant::now();
+    while !recording.is_recording() {
+        pump_space_events();
+        if space_down() {
+            latch_space("during startup");
+        }
+        if started.elapsed() > Duration::from_secs(3) {
+            remove_space_hook(hook);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    while recording.is_recording() {
+        pump_space_events();
+        if space_down() {
+            latch_space("while recording");
+        }
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    remove_space_hook(hook);
+}
+
+fn install_space_hook() -> *mut std::ffi::c_void {
+    #[cfg(windows)]
+    {
+        unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(space_hook), std::ptr::null_mut(), 0) }
+    }
+    #[cfg(not(windows))]
+    {
+        std::ptr::null_mut()
+    }
+}
+
+fn remove_space_hook(hook: *mut std::ffi::c_void) {
+    #[cfg(windows)]
+    if !hook.is_null() {
+        unsafe { UnhookWindowsHookEx(hook) };
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hook;
+    }
+}
+
+#[cfg(windows)]
+fn pump_space_events() {
+    unsafe {
+        let mut message = WinMsg::default();
+        while PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn pump_space_events() {}
+
+#[cfg(windows)]
+unsafe extern "system" fn space_hook(code: i32, wparam: usize, lparam: isize) -> isize {
+    if code >= 0 && lparam != 0 {
+        let vk = unsafe { *(lparam as *const u32) };
+        let down = wparam == WM_KEYDOWN || wparam == WM_SYSKEYDOWN;
+        if vk == VK_SPACE as u32 && down {
+            latch_space("keyboard hook");
+        }
+    }
+    unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) }
+}
+
+/// Sample Space when the shortcut is released. Includes a press that already
+/// went back up, as long as this is the thread that armed the recording.
 pub fn sample_space() {
-    if space_down() {
-        SPACE_LATCHED.store(true, Ordering::SeqCst);
+    let state = space_state();
+    let down = state & 0x8000 != 0;
+    let pressed_since_arm = state & 1 != 0 && on_armed_thread();
+    if down || pressed_since_arm {
+        latch_space(if down {
+            "still held"
+        } else {
+            "pressed during recording"
+        });
     }
 }
 
@@ -53,21 +173,60 @@ pub fn take_agent_request() -> bool {
     SPACE_LATCHED.swap(false, Ordering::SeqCst)
 }
 
-fn space_down() -> bool {
-    #[cfg(windows)]
-    {
-        unsafe { (GetAsyncKeyState(VK_SPACE) as u16) & 0x8000 != 0 }
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+#[cfg(windows)]
+const WH_KEYBOARD_LL: i32 = 13;
+#[cfg(windows)]
+const WM_KEYDOWN: usize = 0x0100;
+#[cfg(windows)]
+const WM_SYSKEYDOWN: usize = 0x0104;
+#[cfg(windows)]
+const PM_REMOVE: u32 = 0x0001;
+
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Default)]
+struct WinMsg {
+    hwnd: *mut std::ffi::c_void,
+    message: u32,
+    wparam: usize,
+    lparam: isize,
+    time: u32,
+    pt_x: i32,
+    pt_y: i32,
 }
 
 #[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     fn GetAsyncKeyState(v_key: i32) -> i16;
+    fn SetWindowsHookExW(
+        id_hook: i32,
+        proc: Option<unsafe extern "system" fn(i32, usize, isize) -> isize>,
+        instance: *mut std::ffi::c_void,
+        thread_id: u32,
+    ) -> *mut std::ffi::c_void;
+    fn UnhookWindowsHookEx(hook: *mut std::ffi::c_void) -> i32;
+    fn CallNextHookEx(
+        hook: *mut std::ffi::c_void,
+        code: i32,
+        wparam: usize,
+        lparam: isize,
+    ) -> isize;
+    fn PeekMessageW(
+        message: *mut WinMsg,
+        hwnd: *mut std::ffi::c_void,
+        min: u32,
+        max: u32,
+        remove: u32,
+    ) -> i32;
+    fn TranslateMessage(message: *const WinMsg) -> i32;
+    fn DispatchMessageW(message: *const WinMsg) -> isize;
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetCurrentThreadId() -> u32;
 }
 
 /// Open the chat and ask the configured model to carry out `transcript`.
