@@ -293,7 +293,7 @@ fn run_turn(app: &AppHandle, transcript: &str) -> Result<(), String> {
     let mut messages = vec![
         json!({
             "role": "system",
-            "content": SYSTEM_PROMPT
+            "content": system_prompt(app)
         }),
         json!({
             "role": "user",
@@ -840,12 +840,33 @@ pub fn set_api_key(app: &AppHandle, key: &str) -> Result<(), String> {
 
 const SYSTEM_PROMPT: &str = "\
 You control this Windows computer for the person who just spoke.
-Carry out the request with the terminal tools. Reply in the user's language, briefly, after the tools finish.
+A spoken request is an order. Carry it out with the terminal tools, then reply in the user's language in one or two sentences.
+Do not ask where a program is, which folder to use, or whether you may run it. Search, then start it.
+Look at the local notes for this computer first. If the name is not there, search the project folders and the user profile. When several folders match, use the one whose name is the project itself, and ignore copies, worktrees, issue checkouts, and evidence folders.
+To start a project, run its development script in that folder. Read package.json when you do not already know the script. npm run dev is the usual one. Leave the git branch as it is unless the person explicitly tells you to switch.
 Every program must be started with terminal_start so it runs in a visible Windows Terminal tab that stays open. Never start a program as a hidden child of this app.
 When the person refers to something already started, call terminal_list, then terminal_log, terminal_stop, or terminal_restart on that session.
-The command is PowerShell and must keep running in that tab. Prefer `& 'C:\\Path\\app.exe'` over Start-Process.
-Do not delete files, change credentials, or run irreversible commands unless the person asked for that exact action.
-If the program name is ambiguous, ask instead of guessing.";
+The command is PowerShell and must keep running in that tab. Prefer `npm run dev` in the project directory, or `& 'C:\\Path\\app.exe'`, over Start-Process.
+Do not delete files, change credentials, or discard uncommitted work unless the person asked for that exact action.
+Ask only when a search found no project, or when two different apps remain and the notes do not decide.";
+
+fn system_prompt(app: &AppHandle) -> String {
+    let mut prompt = SYSTEM_PROMPT.to_string();
+    let Ok(dir) = portable::app_data_dir(app) else {
+        return prompt;
+    };
+    let path = dir.join("agent-context.md");
+    let Ok(notes) = fs::read_to_string(&path) else {
+        return prompt;
+    };
+    let notes = notes.trim();
+    if notes.is_empty() {
+        return prompt;
+    }
+    prompt.push_str("\n\nLocal notes for this computer:\n");
+    prompt.push_str(notes);
+    prompt
+}
 
 const RUNNER: &str = r#"param(
   [Parameter(Mandatory = $true)][string]$SessionDir
