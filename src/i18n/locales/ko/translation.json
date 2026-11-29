@@ -502,6 +502,17 @@
         "label": "시작 시 실행",
         "description": "컴퓨터 로그인 시 Handy를 자동으로 시작합니다."
       },
+      "agent": {
+        "title": "Voice agent",
+        "description": "Hold Space while dictating to send the phrase to your OmniRoute model instead of typing it. The address, model, and API key stay on this computer.",
+        "enabled": "Voice agent",
+        "enabledDescription": "Hold Space during a dictation to run the phrase instead of pasting it.",
+        "baseUrl": "OmniRoute address",
+        "model": "Model",
+        "apiKey": "API key",
+        "apiKeySaved": "A key is saved on this computer.",
+        "apiKeyMissing": "No key saved yet."
+      },
       "showTrayIcon": {
         "label": "트레이 아이콘 표시",
         "description": "시스템 트레이에 Handy 아이콘을 표시합니다."
@@ -994,5 +1005,13 @@
     "learnMore": "해결 방법",
     "recorderBlocked": "지금은 단축키를 등록할 수 없습니다. macOS Secure Input이 키 이벤트를 차단하고 있습니다. Secure Input 경고를 먼저 해결하세요.",
     "dismiss": "닫기"
+  },
+  "agent": {
+    "title": "Handy",
+    "you": "You",
+    "assistant": "Agent",
+    "working": "The agent is working...",
+    "close": "Close",
+    "hint": "Hold Space while dictating to send the phrase to Luna instead of typing it."
   }
 }

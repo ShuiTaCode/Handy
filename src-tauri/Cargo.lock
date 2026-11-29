@@ -2460,7 +2460,7 @@ dependencies = [
 
 [[package]]
 name = "handy"
-version = "0.10.3"
+version = "0.10.4"
 dependencies = [
  "anyhow",
  "arboard",
@@ -5096,6 +5096,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "encoding_rs",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",

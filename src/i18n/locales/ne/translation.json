@@ -502,6 +502,17 @@
         "label": "स्टार्टअपमा सुरु गर्नुहोस्",
         "description": "कम्प्युटरमा लगइन गर्दा Handy स्वतः सुरु गर्नुहोस्।"
       },
+      "agent": {
+        "title": "Voice agent",
+        "description": "Hold Space while dictating to send the phrase to your OmniRoute model instead of typing it. The address, model, and API key stay on this computer.",
+        "enabled": "Voice agent",
+        "enabledDescription": "Hold Space during a dictation to run the phrase instead of pasting it.",
+        "baseUrl": "OmniRoute address",
+        "model": "Model",
+        "apiKey": "API key",
+        "apiKeySaved": "A key is saved on this computer.",
+        "apiKeyMissing": "No key saved yet."
+      },
       "showTrayIcon": {
         "label": "ट्रे आइकन देखाउनुहोस्",
         "description": "सिस्टम ट्रेमा Handy आइकन देखाउनुहोस्।"
@@ -994,5 +1005,13 @@
     "learnMore": "यसलाई कसरी ठिक गर्ने",
     "recorderBlocked": "अहिले सर्टकट रेकर्ड गर्न सकिँदैन — macOS Secure Input ले कुञ्जी इभेन्टहरू रोकिरहेको छ। पहिले Secure Input चेतावनी समाधान गर्नुहोस्।",
     "dismiss": "हटाउनुहोस्"
+  },
+  "agent": {
+    "title": "Handy",
+    "you": "You",
+    "assistant": "Agent",
+    "working": "The agent is working...",
+    "close": "Close",
+    "hint": "Hold Space while dictating to send the phrase to Luna instead of typing it."
   }
 }

@@ -502,6 +502,17 @@
         "label": "Spouštět při startu",
         "description": "Automaticky spustit Handy po přihlášení do počítače."
       },
+      "agent": {
+        "title": "Voice agent",
+        "description": "Hold Space while dictating to send the phrase to your OmniRoute model instead of typing it. The address, model, and API key stay on this computer.",
+        "enabled": "Voice agent",
+        "enabledDescription": "Hold Space during a dictation to run the phrase instead of pasting it.",
+        "baseUrl": "OmniRoute address",
+        "model": "Model",
+        "apiKey": "API key",
+        "apiKeySaved": "A key is saved on this computer.",
+        "apiKeyMissing": "No key saved yet."
+      },
       "showTrayIcon": {
         "label": "Zobrazit ikonu v systémové liště",
         "description": "Zobrazit ikonu Handy v systémové liště."
@@ -994,5 +1005,13 @@
     "learnMore": "Jak to vyřešit",
     "recorderBlocked": "Zkratky teď nelze nahrát — Secure Input v macOS blokuje události kláves. Nejprve vyřešte upozornění na Secure Input.",
     "dismiss": "Zavřít"
+  },
+  "agent": {
+    "title": "Handy",
+    "you": "You",
+    "assistant": "Agent",
+    "working": "The agent is working...",
+    "close": "Close",
+    "hint": "Hold Space while dictating to send the phrase to Luna instead of typing it."
   }
 }

@@ -502,6 +502,17 @@
         "label": "Starta vid uppstart",
         "description": "Starta Handy automatiskt när du loggar in på din dator."
       },
+      "agent": {
+        "title": "Voice agent",
+        "description": "Hold Space while dictating to send the phrase to your OmniRoute model instead of typing it. The address, model, and API key stay on this computer.",
+        "enabled": "Voice agent",
+        "enabledDescription": "Hold Space during a dictation to run the phrase instead of pasting it.",
+        "baseUrl": "OmniRoute address",
+        "model": "Model",
+        "apiKey": "API key",
+        "apiKeySaved": "A key is saved on this computer.",
+        "apiKeyMissing": "No key saved yet."
+      },
       "showTrayIcon": {
         "label": "Visa ikon i systemfältet",
         "description": "Visa Handy-ikonen i systemfältet."
@@ -994,5 +1005,13 @@
     "learnMore": "Så här löser du det",
     "recorderBlocked": "Det går inte att spela in kortkommandon just nu — macOS Secure Input blockerar tangenthändelser. Lös varningen om Secure Input först.",
     "dismiss": "Avfärda"
+  },
+  "agent": {
+    "title": "Handy",
+    "you": "You",
+    "assistant": "Agent",
+    "working": "The agent is working...",
+    "close": "Close",
+    "hint": "Hold Space while dictating to send the phrase to Luna instead of typing it."
   }
 }

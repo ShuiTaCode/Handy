@@ -502,6 +502,17 @@
         "label": "Inicia en entrar a la sessió",
         "description": "Inicia automàticament el Handy quan entreu a la sessió de l'ordinador."
       },
+      "agent": {
+        "title": "Voice agent",
+        "description": "Hold Space while dictating to send the phrase to your OmniRoute model instead of typing it. The address, model, and API key stay on this computer.",
+        "enabled": "Voice agent",
+        "enabledDescription": "Hold Space during a dictation to run the phrase instead of pasting it.",
+        "baseUrl": "OmniRoute address",
+        "model": "Model",
+        "apiKey": "API key",
+        "apiKeySaved": "A key is saved on this computer.",
+        "apiKeyMissing": "No key saved yet."
+      },
       "showTrayIcon": {
         "label": "Mostra la icona a la safata",
         "description": "Mostra la icona del Handy a la safata del sistema."
@@ -994,5 +1005,13 @@
     "learnMore": "Com es resol",
     "recorderBlocked": "Ara no se'n poden enregistrar dreceres: l'entrada segura del macOS bloca els esdeveniments de tecla. Resol primer l'avís d'entrada segura.",
     "dismiss": "Descarta"
+  },
+  "agent": {
+    "title": "Handy",
+    "you": "You",
+    "assistant": "Agent",
+    "working": "The agent is working...",
+    "close": "Close",
+    "hint": "Hold Space while dictating to send the phrase to Luna instead of typing it."
   }
 }

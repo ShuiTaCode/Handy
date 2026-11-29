@@ -1,4 +1,5 @@
 mod actions;
+mod agent;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
 mod audio_feedback;
@@ -699,6 +700,11 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_theme_setting,
             shortcut::change_start_hidden_setting,
             shortcut::change_autostart_setting,
+            shortcut::change_agent_enabled_setting,
+            shortcut::change_agent_base_url_setting,
+            shortcut::change_agent_model_setting,
+            shortcut::set_agent_api_key,
+            shortcut::agent_api_key_configured,
             shortcut::change_translate_to_english_setting,
             shortcut::change_selected_language_setting,
             shortcut::change_spoken_languages_setting,

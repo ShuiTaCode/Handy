@@ -502,6 +502,17 @@
         "label": "Beim Start ausführen",
         "description": "Handy automatisch beim Anmelden starten."
       },
+      "agent": {
+        "title": "Sprachagent",
+        "description": "Halte die Leertaste beim Diktieren, dann geht der Satz an dein OmniRoute-Modell und nicht ins Textfeld. Adresse, Modell und API-Schlüssel bleiben auf diesem Computer.",
+        "enabled": "Sprachagent",
+        "enabledDescription": "Leertaste beim Diktieren halten, dann wird der Satz ausgeführt statt eingefügt.",
+        "baseUrl": "OmniRoute-Adresse",
+        "model": "Modell",
+        "apiKey": "API-Schlüssel",
+        "apiKeySaved": "Ein Schlüssel ist auf diesem Computer gespeichert.",
+        "apiKeyMissing": "Noch kein Schlüssel gespeichert."
+      },
       "showTrayIcon": {
         "label": "Taskleistensymbol anzeigen",
         "description": "Das Handy-Symbol in der Taskleiste anzeigen."
@@ -994,5 +1005,13 @@
     "learnMore": "So behebst du das",
     "recorderBlocked": "Tastenkürzel können gerade nicht aufgezeichnet werden — macOS Secure Input blockiert Tastenereignisse. Behebe zuerst die Secure-Input-Warnung.",
     "dismiss": "Ausblenden"
+  },
+  "agent": {
+    "title": "Handy",
+    "you": "Du",
+    "assistant": "Agent",
+    "working": "Der Agent arbeitet...",
+    "close": "Schließen",
+    "hint": "Halte die Leertaste beim Diktieren, dann geht der Satz an Luna und nicht ins Textfeld."
   }
 }

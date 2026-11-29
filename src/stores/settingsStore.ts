@@ -98,6 +98,11 @@ const settingUpdaters: {
   start_hidden: (value) => commands.changeStartHiddenSetting(value as boolean),
   autostart_enabled: (value) =>
     commands.changeAutostartSetting(value as boolean),
+  agent_enabled: (value) =>
+    commands.changeAgentEnabledSetting(value as boolean),
+  agent_base_url: (value) =>
+    commands.changeAgentBaseUrlSetting(value as string),
+  agent_model: (value) => commands.changeAgentModelSetting(value as string),
   spoken_languages: (value) =>
     commands.changeSpokenLanguagesSetting(value as string[]),
   update_checks_enabled: (value) =>

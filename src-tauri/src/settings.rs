@@ -478,6 +478,17 @@ pub struct AppSettings {
     /// for a few seconds at launch.
     #[serde(default = "default_inference_warmup")]
     pub inference_warmup: bool,
+    /// When Space is held during a dictation, send the transcript to Luna
+    /// instead of pasting it. Off until a machine has an OmniRoute key.
+    #[serde(default = "default_agent_enabled")]
+    pub agent_enabled: bool,
+    /// OpenAI-compatible base URL of the user's OmniRoute. The default is
+    /// OmniRoute's own local port. The address, model, and API key stay on
+    /// this machine.
+    #[serde(default = "default_agent_base_url")]
+    pub agent_base_url: String,
+    #[serde(default = "default_agent_model")]
+    pub agent_model: String,
     #[serde(default = "default_word_correction_threshold")]
     pub word_correction_threshold: f64,
     #[serde(default = "default_history_limit")]
@@ -593,6 +604,18 @@ fn default_preload_model_on_launch() -> bool {
 
 fn default_inference_warmup() -> bool {
     true
+}
+
+fn default_agent_enabled() -> bool {
+    false
+}
+
+fn default_agent_base_url() -> String {
+    "http://127.0.0.1:20128/v1".to_string()
+}
+
+fn default_agent_model() -> String {
+    String::new()
 }
 
 const CURRENT_SETTINGS_SCHEMA_VERSION: u32 = 3;
@@ -1055,6 +1078,9 @@ pub fn get_default_settings() -> AppSettings {
         model_unload_timeout: ModelUnloadTimeout::default(),
         preload_model_on_launch: default_preload_model_on_launch(),
         inference_warmup: default_inference_warmup(),
+        agent_enabled: default_agent_enabled(),
+        agent_base_url: default_agent_base_url(),
+        agent_model: default_agent_model(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),
         recording_retention_period: default_recording_retention_period(),
