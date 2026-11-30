@@ -403,6 +403,17 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
+
+    // The settings window registers shortcuts only after its webview has
+    // loaded. That webview shares the GPU with model preload, so the hotkey
+    // can be missing for the whole load. Register it here once onboarding is
+    // done. macOS still waits for the accessibility prompt in the frontend.
+    #[cfg(not(target_os = "macos"))]
+    if settings.onboarding_completed {
+        if let Err(error) = commands::initialize_shortcuts(app_handle.clone()) {
+            log::warn!("Failed to register shortcuts at startup: {error}");
+        }
+    }
 }
 
 #[tauri::command]

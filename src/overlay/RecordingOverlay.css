@@ -387,6 +387,37 @@
 .swave.arming i:nth-child(5) {
   animation-delay: 300ms;
 }
+/* Indeterminate bar in place of the waveform while the model is still
+   loading. Speech is already being captured; the bar is only the wait. */
+.sload {
+  width: 72px;
+  height: 4px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--s-accent-soft);
+  overflow: hidden;
+  flex: none;
+  position: relative;
+}
+.sload::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--s-accent);
+  animation: sload-slide 1.1s ease-in-out infinite;
+}
+@keyframes sload-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
 @keyframes swave-arming {
   0%,
   100% {

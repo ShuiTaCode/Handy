@@ -59,6 +59,9 @@ const RecordingOverlay: React.FC = () => {
   const [modelLoading, setModelLoading] = useState(false);
   const [modelLoadSlow, setModelLoadSlow] = useState(false);
   const modelLoadTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  // A terminal model event that arrived before the startup status query must
+  // not be overwritten by that query's stale "still loading" answer.
+  const modelLoadSettledRef = useRef(false);
   // Latched per Live session: once the loading notice has opened the panel, keep
   // it open after the load so it doesn't collapse and reopen when text arrives.
   const [loadNoticeShown, setLoadNoticeShown] = useState(false);
@@ -99,7 +102,7 @@ const RecordingOverlay: React.FC = () => {
         setNotice(event.payload);
       });
 
-      const unlistenShow = await listen("show-overlay", async (event) => {
+      const unlistenShow = await listen("show-overlay", (event) => {
         const overlayState = event.payload as OverlayState;
         clearTimeout(fadeTimerRef.current);
         if (!isNoticeState(overlayState)) setNotice(null);
@@ -112,20 +115,9 @@ const RecordingOverlay: React.FC = () => {
           setLevels(Array(WAVE_BARS).fill(0));
           setStreamText({ committed: "", tentative: "" });
         }
-
-        await syncLanguageFromSettings();
-        // The Live panel flows downward from a top overlay and upward from a
-        // bottom one; read the placement so the layout can flip to match.
-        try {
-          const settings = await commands.getAppSettings();
-          if (settings.status === "ok") {
-            setPosition(
-              settings.data.overlay_position === "top" ? "top" : "bottom",
-            );
-          }
-        } catch {
-          // Keep the previous/default placement if settings can't be read.
-        }
+        // Show the pill before any settings call. Those calls share the
+        // process with model preload, so awaiting them hides the shortcut
+        // acknowledgement until the model is already in memory.
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
@@ -135,6 +127,22 @@ const RecordingOverlay: React.FC = () => {
           setSession((s) => s + 1); // remount the card fresh for this session
         }
         setIsVisible(true);
+
+        void (async () => {
+          await syncLanguageFromSettings();
+          // The Live panel flows downward from a top overlay and upward from a
+          // bottom one; read the placement so the layout can flip to match.
+          try {
+            const settings = await commands.getAppSettings();
+            if (settings.status === "ok") {
+              setPosition(
+                settings.data.overlay_position === "top" ? "top" : "bottom",
+              );
+            }
+          } catch {
+            // Keep the previous/default placement if settings can't be read.
+          }
+        })();
       });
 
       const unlistenHide = await listen("hide-overlay", () => {
@@ -185,6 +193,7 @@ const RecordingOverlay: React.FC = () => {
         (event) => {
           const type = event.payload.event_type;
           if (type === "loading_started") {
+            modelLoadSettledRef.current = false;
             clearTimeout(modelLoadTimerRef.current);
             setModelLoading(true);
             setModelLoadSlow(false);
@@ -196,12 +205,25 @@ const RecordingOverlay: React.FC = () => {
             type === "loading_completed" ||
             type === "loading_failed"
           ) {
+            modelLoadSettledRef.current = true;
             clearTimeout(modelLoadTimerRef.current);
             setModelLoading(false);
             setModelLoadSlow(false);
           }
         },
       );
+
+      // Preload emits loading_started before this window's listener exists.
+      // Ask once, and ignore the answer if a terminal event already won.
+      void commands.isModelLoading().then((result) => {
+        if (
+          result.status === "ok" &&
+          result.data &&
+          !modelLoadSettledRef.current
+        ) {
+          setModelLoading(true);
+        }
+      });
 
       return () => {
         unlistenNotice();
@@ -317,7 +339,15 @@ const RecordingOverlay: React.FC = () => {
       <div className="sbase-l">
         <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
       </div>
-      {waveform}
+      {modelLoading ? (
+        <div
+          className="sload"
+          role="progressbar"
+          aria-label={t("overlay.loadingModel")}
+        />
+      ) : (
+        waveform
+      )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
